@@ -1,6 +1,14 @@
-import { Drink } from '../data/drinks'
 import { drinks } from '../data/drinks'
-import { UserPreferences } from '../types'
+import { Drink, UserPreferences } from '../types'
+import { getInventoryMatch, hasInventory } from './inventoryService'
+
+type ScoredDrink = {
+  drink: Drink
+  score: number
+  matchedFlavors?: number
+  missingIngredients: string[]
+  hasBaseSpiritOnHand: boolean
+}
 
 // Get 3 random drinks for "Surprise Me" feature
 export function getRandomDrinks(count: number = 3): Drink[] {
@@ -22,6 +30,7 @@ export async function getRecommendation(
   }
 
   let filtered = [...drinks]
+  const inventoryEnabled = hasInventory(preferences)
 
   // Filter by base spirit preference (highest priority)
   if (preferences.baseSpirit) {
@@ -39,10 +48,11 @@ export async function getRecommendation(
   // Note: Strength filtering removed per user request
 
   // Score drinks based on preferences
-  const scored = filtered.map(drink => {
+  const scored: ScoredDrink[] = filtered.map(drink => {
     let score = 0
     let matchedFlavors = 0
     let totalFlavors = 0
+    const { hasBaseSpiritOnHand, missingIngredients } = getInventoryMatch(drink, preferences)
 
     // Base spirit matching (highest priority)
     if (preferences.baseSpirit) {
@@ -103,55 +113,106 @@ export async function getRecommendation(
       }
     }
 
-    return { drink, score }
+    if (inventoryEnabled) {
+      if (hasBaseSpiritOnHand) {
+        score += 6
+      } else {
+        score -= 6
+      }
+
+      if (preferences.availableIngredients && preferences.availableIngredients.length > 0) {
+        if (missingIngredients.length === 0 && hasBaseSpiritOnHand) {
+          score += 12
+        } else {
+          score -= missingIngredients.length * 2
+        }
+      }
+    }
+
+    return { drink, score, matchedFlavors, missingIngredients, hasBaseSpiritOnHand }
   })
+
+  const sortWithInventory = <T extends ScoredDrink>(list: T[], fallbackSort?: (a: T, b: T) => number) => {
+    return list.sort((a, b) => {
+      if (inventoryEnabled) {
+        if (a.hasBaseSpiritOnHand !== b.hasBaseSpiritOnHand) {
+          return a.hasBaseSpiritOnHand ? -1 : 1
+        }
+        if (a.missingIngredients.length !== b.missingIngredients.length) {
+          return a.missingIngredients.length - b.missingIngredients.length
+        }
+      }
+
+      if (fallbackSort) {
+        const result = fallbackSort(a, b)
+        if (result !== 0) return result
+      }
+
+      return b.score - a.score
+    })
+  }
 
   // Sort by score and return recommendations
   // First, separate drinks that match ALL flavors from those that match SOME
-  const perfectMatches: Drink[] = []
-  const partialMatches: Array<{ drink: Drink; score: number; matchedCount: number }> = []
-  const otherMatches: Array<{ drink: Drink; score: number }> = []
+  const perfectMatches: ScoredDrink[] = []
+  const partialMatches: Array<ScoredDrink & { matchedCount: number }> = []
+  const otherMatches: ScoredDrink[] = []
 
   if (preferences.flavors && preferences.flavors.length > 0) {
-    scored.forEach(({ drink, score }) => {
+    scored.forEach(item => {
+      const { drink, score } = item
       const drinkFlavorsLower = drink.flavorProfile.map(f => f.toLowerCase())
-      const matchedCount = preferences.flavors!.filter(flavor => 
+      const matchedCount = preferences.flavors!.filter(flavor =>
         drinkFlavorsLower.some(fp => fp.includes(flavor.toLowerCase()))
       ).length
       
       if (matchedCount === preferences.flavors!.length) {
-        perfectMatches.push(drink)
+        perfectMatches.push(item)
       } else if (matchedCount > 0) {
-        partialMatches.push({ drink, score, matchedCount })
+        partialMatches.push({ ...item, matchedCount })
       } else if (score > 0) {
-        otherMatches.push({ drink, score })
+        otherMatches.push(item)
       }
     })
     
-    // Sort partial matches by matched count (descending), then by score
-    partialMatches.sort((a, b) => {
+    sortWithInventory(perfectMatches)
+    sortWithInventory(partialMatches, (a, b) => {
       if (b.matchedCount !== a.matchedCount) {
         return b.matchedCount - a.matchedCount
       }
-      return b.score - a.score
+      return 0
     })
-    otherMatches.sort((a, b) => b.score - a.score)
+    sortWithInventory(otherMatches)
     
     // Combine: perfect matches first, then partial (sorted by match count), then others
     const allRecommendations = [
       ...perfectMatches,
-      ...partialMatches.map(item => item.drink),
-      ...otherMatches.map(item => item.drink)
+      ...partialMatches,
+      ...otherMatches
     ]
+
+    if (inventoryEnabled) {
+      const makeable = allRecommendations.filter(item => item.hasBaseSpiritOnHand && item.missingIngredients.length === 0)
+      if (makeable.length > 0) {
+        return makeable.slice(0, 12).map(item => item.drink)
+      }
+    }
     
-    return allRecommendations.slice(0, 12) // Return more to show the grouping
+    return allRecommendations.slice(0, 12).map(item => item.drink) // Return more to show the grouping
   }
 
   // If no multiple flavors, use original scoring
-  scored.sort((a, b) => b.score - a.score)
+  const sorted = sortWithInventory([...scored])
+
+  if (inventoryEnabled) {
+    const makeable = sorted.filter(item => item.hasBaseSpiritOnHand && item.missingIngredients.length === 0)
+    if (makeable.length > 0) {
+      return makeable.slice(0, 12).map(item => item.drink)
+    }
+  }
   
   // Return top 6-12 recommendations
-  const recommendations = scored
+  const recommendations = sorted
     .filter(item => item.score > 0 || filtered.length <= 6)
     .slice(0, 12)
     .map(item => item.drink)
@@ -196,8 +257,22 @@ export function generateMessage(preferences: UserPreferences, recommendedDrinks:
     message += ` They all feature ${preferences.flavor} flavors.`
   }
 
+  const hasInventorySelection = Boolean(
+    (preferences.availableSpirits && preferences.availableSpirits.length > 0) ||
+    (preferences.availableIngredients && preferences.availableIngredients.length > 0)
+  )
+
+  if (hasInventorySelection) {
+    const spiritsText = preferences.availableSpirits && preferences.availableSpirits.length > 0
+      ? ` using your spirits (${preferences.availableSpirits.map(s => s.charAt(0).toUpperCase() + s.slice(1)).join(', ')})`
+      : ''
+    const ingredientText = preferences.availableIngredients && preferences.availableIngredients.length > 0
+      ? ` and prioritizing drinks you can make with what you have on hand`
+      : ''
+    message += ` Filtered to your bar${spiritsText}${ingredientText}.`
+  }
+
   // Note: Mood message removed per user request
 
   return message
 }
-

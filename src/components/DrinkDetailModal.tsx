@@ -1,5 +1,5 @@
 import { motion, AnimatePresence } from 'framer-motion'
-import { X, Droplet, Clock, Award, Sparkles } from 'lucide-react'
+import { X, Droplet, Award, Sparkles } from 'lucide-react'
 import { Drink } from '../types'
 
 interface DrinkDetailModalProps {
@@ -156,4 +156,3 @@ function DrinkDetailModal({ drink, onClose }: DrinkDetailModalProps) {
 }
 
 export default DrinkDetailModal
-

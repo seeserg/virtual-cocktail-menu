@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Sparkles, ArrowLeft } from 'lucide-react'
+import { Sparkles, ArrowLeft, CheckCircle2 } from 'lucide-react'
 import PreferenceSelector from '../components/PreferenceSelector'
 import DrinkCard from '../components/DrinkCard'
 import DrinkDetailModal from '../components/DrinkDetailModal'
 import { Drink, UserPreferences } from '../types'
 import { getRecommendation, generateMessage } from '../services/aiService'
+import { isMakeableWithInventory } from '../services/inventoryService'
 
 function DrinkSelector() {
   const [step, setStep] = useState<'preferences' | 'results'>('preferences')
@@ -13,9 +14,11 @@ function DrinkSelector() {
   const [bartenderMessage, setBartenderMessage] = useState('')
   const [loading, setLoading] = useState(false)
   const [selectedDrink, setSelectedDrink] = useState<Drink | null>(null)
+  const [lastPreferences, setLastPreferences] = useState<UserPreferences | null>(null)
 
   const handleGetRecommendations = async (userPrefs: UserPreferences) => {
     setLoading(true)
+    setLastPreferences(userPrefs)
     
     try {
       const recommendations = await getRecommendation(userPrefs)
@@ -35,7 +38,15 @@ function DrinkSelector() {
     setStep('preferences')
     setRecommendedDrinks([])
     setBartenderMessage('')
+    setLastPreferences(null)
   }
+
+  const inventoryActive = Boolean(
+    lastPreferences?.availableSpirits?.length || lastPreferences?.availableIngredients?.length
+  )
+  const makeableCount = inventoryActive
+    ? recommendedDrinks.filter(drink => lastPreferences && isMakeableWithInventory(drink, lastPreferences)).length
+    : 0
 
   return (
     <div className="min-h-screen p-4 pb-20">
@@ -91,6 +102,14 @@ function DrinkSelector() {
                   <div className="flex-1">
                     <h3 className="text-xl font-semibold mb-2">Recommendation</h3>
                     <p className="text-gray-300">{bartenderMessage}</p>
+                    {inventoryActive && recommendedDrinks.length > 0 && (
+                      <div className="mt-3 text-sm text-primary-100 flex items-center gap-2">
+                        <CheckCircle2 className="w-4 h-4" />
+                        <span>
+                          {makeableCount} of {recommendedDrinks.length} match your bar inventory; those show up first.
+                        </span>
+                      </div>
+                    )}
                   </div>
                 </div>
               </motion.div>
@@ -191,4 +210,3 @@ function DrinkSelector() {
 }
 
 export default DrinkSelector
-

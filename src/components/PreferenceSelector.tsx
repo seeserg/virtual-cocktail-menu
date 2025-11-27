@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Sparkles, ArrowRight, Wine, Palette, Shuffle } from 'lucide-react'
+import { Sparkles, ArrowRight, Wine, Palette, Shuffle, Boxes, Droplet, Plus } from 'lucide-react'
 import { UserPreferences } from '../types'
 import { categories } from '../data/drinks'
+import { commonIngredients } from '../data/inventory'
 
 interface PreferenceSelectorProps {
   onSubmit: (preferences: UserPreferences) => void
@@ -13,9 +14,11 @@ function PreferenceSelector({ onSubmit, loading }: PreferenceSelectorProps) {
   const [step, setStep] = useState(0)
   const [preferences, setPreferences] = useState<UserPreferences>({})
   const [startChoice, setStartChoice] = useState<'spirit' | 'flavor' | 'surprise' | null>(null)
+  const [customIngredient, setCustomIngredient] = useState('')
 
   // Base spirits (excluding 'All')
   const baseSpirits = categories.filter(cat => cat !== 'All')
+  const ingredientOptions = Array.from(new Set(commonIngredients))
 
   const flavorOptions = ['Sweet', 'Sour', 'Bitter', 'Refreshing', 'Spicy', 'Creamy', 'Tropical', 'Herbal', 'Smoky', 'Fruity']
 
@@ -61,10 +64,41 @@ function PreferenceSelector({ onSubmit, loading }: PreferenceSelectorProps) {
     }
   }
 
+  const toggleInventoryItem = (type: 'spirit' | 'ingredient', value: string) => {
+    const key = type === 'spirit' ? 'availableSpirits' : 'availableIngredients'
+    const valueLower = value.toLowerCase()
+
+    setPreferences(prev => {
+      const current = (prev[key as keyof UserPreferences] as string[]) || []
+      const exists = current.includes(valueLower)
+      const updated = exists
+        ? current.filter(item => item !== valueLower)
+        : [...current, valueLower]
+
+      return {
+        ...prev,
+        [key]: updated
+      }
+    })
+  }
+
+  const handleAddCustomIngredient = () => {
+    const trimmed = customIngredient.trim()
+    if (!trimmed) return
+
+    toggleInventoryItem('ingredient', trimmed)
+    setCustomIngredient('')
+  }
+
+  const formatLabel = (value: string) => value
+    .split(' ')
+    .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ')
+
   const handleStartChoice = (choice: 'spirit' | 'flavor' | 'surprise') => {
     if (choice === 'surprise') {
       // Immediately submit with surprise flag
-      onSubmit({ startWith: 'surprise' })
+      onSubmit({ ...preferences, startWith: 'surprise' })
     } else {
       setStartChoice(choice)
       setPreferences(prev => ({ ...prev, startWith: choice }))
@@ -136,6 +170,10 @@ function PreferenceSelector({ onSubmit, loading }: PreferenceSelectorProps) {
   const selectedValue = preferences[currentQuestion.id as keyof UserPreferences]
   // Era question is optional - if "Either" is selected, we can skip it
   const totalSteps = 1 + 1 + (questions.length > 0 ? 1 : 0) // start choice + base/flavor + optional era question
+  const hasInventorySelection = Boolean(
+    (preferences.availableSpirits && preferences.availableSpirits.length > 0) ||
+    (preferences.availableIngredients && preferences.availableIngredients.length > 0)
+  )
 
   return (
     <div className="glass rounded-3xl p-8 md:p-12">
@@ -332,6 +370,115 @@ function PreferenceSelector({ onSubmit, loading }: PreferenceSelectorProps) {
           )}
         </motion.div>
       </AnimatePresence>
+
+      {/* Inventory Filter */}
+      <div className="glass mt-8 rounded-2xl p-6 border border-white/10">
+        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-4">
+          <div>
+            <div className="flex items-center gap-2 mb-1">
+              <Boxes className="w-5 h-5 text-primary-400" />
+              <h3 className="text-xl font-semibold">Inventory (optional)</h3>
+            </div>
+            <p className="text-gray-400 text-sm">
+              Tell the virtual bartender what&apos;s on your shelf and we&apos;ll prioritize drinks you can make.
+            </p>
+          </div>
+          {hasInventorySelection && (
+            <span className="glass-strong text-xs px-3 py-1 rounded-full border border-primary-500/30 text-primary-200">
+              Inventory filter active
+            </span>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div>
+            <div className="flex items-center gap-2 mb-2">
+              <Wine className="w-4 h-4 text-primary-400" />
+              <span className="text-sm font-semibold">Spirits on hand</span>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {baseSpirits.map(spirit => {
+                const value = spirit.toLowerCase()
+                const isSelected = (preferences.availableSpirits || []).includes(value)
+                return (
+                  <motion.button
+                    key={spirit}
+                    whileHover={{ scale: 1.05 }}
+                    whileTap={{ scale: 0.95 }}
+                    onClick={() => toggleInventoryItem('spirit', spirit)}
+                    className={`
+                      glass rounded-xl px-3 py-2 text-sm transition-all border
+                      ${isSelected
+                        ? 'glass-strong border-primary-400 bg-primary-500/20'
+                        : 'border-transparent hover:bg-white/10'}
+                    `}
+                  >
+                    {spirit}
+                  </motion.button>
+                )
+              })}
+            </div>
+          </div>
+
+          <div>
+            <div className="flex items-center gap-2 mb-2">
+              <Droplet className="w-4 h-4 text-primary-400" />
+              <span className="text-sm font-semibold">Key ingredients</span>
+            </div>
+            <div className="flex items-center gap-2 mb-3">
+              <input
+                type="text"
+                value={customIngredient}
+                onChange={(e) => setCustomIngredient(e.target.value)}
+                placeholder="Add custom ingredient"
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault()
+                    handleAddCustomIngredient()
+                  }
+                }}
+                className="glass w-full rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-400/50"
+              />
+              <motion.button
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
+                onClick={handleAddCustomIngredient}
+                className="glass-strong rounded-xl px-3 py-2 text-sm border border-primary-500/40 flex items-center gap-1"
+              >
+                <Plus className="w-4 h-4" />
+                Add
+              </motion.button>
+            </div>
+            <div className="flex flex-wrap gap-2 max-h-36 overflow-y-auto pr-1">
+              {ingredientOptions.map(ingredient => {
+                const value = ingredient.toLowerCase()
+                const isSelected = (preferences.availableIngredients || []).includes(value)
+                return (
+                  <motion.button
+                    key={ingredient}
+                    whileHover={{ scale: 1.05 }}
+                    whileTap={{ scale: 0.95 }}
+                    onClick={() => toggleInventoryItem('ingredient', ingredient)}
+                    className={`
+                      glass rounded-xl px-3 py-2 text-xs transition-all border
+                      ${isSelected
+                        ? 'glass-strong border-primary-400 bg-primary-500/20'
+                        : 'border-transparent hover:bg-white/10'}
+                    `}
+                  >
+                    {ingredient}
+                  </motion.button>
+                )
+              })}
+            </div>
+            {(preferences.availableIngredients || []).length > 0 && (
+              <p className="text-xs text-gray-400 mt-2">
+                Selected: {(preferences.availableIngredients || []).map(formatLabel).join(', ')}
+              </p>
+            )}
+          </div>
+        </div>
+      </div>
 
       {/* Navigation */}
       <div className="flex justify-between gap-4">

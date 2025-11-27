@@ -15,10 +15,12 @@ export interface UserPreferences {
   startWith?: 'spirit' | 'flavor' | 'surprise'
   baseSpirit?: string
   flavors?: string[] // Changed to array for multiple selections
+  flavor?: string
   mood?: string
   strength?: 'low' | 'medium' | 'high'
   occasion?: string
   dietary?: string[]
   era?: 'classic' | 'modern'
+  availableSpirits?: string[]
+  availableIngredients?: string[]
 }
-
