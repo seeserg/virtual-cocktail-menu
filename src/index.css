@@ -1,25 +1,173 @@
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Manrope:wght@400;600;700&display=swap');
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --bg-1: #0a0810;
+  --bg-2: #0f0a18;
+  --bg-3: #120d1f;
+  --accent-a: #ff7e55;
+  --accent-b: #ffb86c;
+  --accent-c: #5ef2c2;
+  --stroke: rgba(255, 255, 255, 0.08);
+  --card: rgba(255, 255, 255, 0.08);
+}
+
+/* ===========================
+   Base Styling – Cocktail App
+   =========================== */
 @layer base {
   body {
-    @apply bg-gradient-to-br from-dark-900 via-dark-800 to-dark-900 text-white;
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
-      'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
-      sans-serif;
+    background: radial-gradient(120% 120% at 10% 10%, #1f1030 0%, transparent 40%),
+      radial-gradient(100% 100% at 80% 0%, rgba(255, 128, 85, 0.2) 0%, transparent 45%),
+      radial-gradient(120% 120% at 90% 80%, rgba(94, 242, 194, 0.16) 0%, transparent 50%),
+      linear-gradient(135deg, var(--bg-1), var(--bg-2) 45%, var(--bg-3));
+    color: #f7f7fa;
+    font-family: 'Space Grotesk', 'Manrope', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    position: relative;
+    min-height: 100vh;
+  }
+
+  body::before,
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: -1;
+  }
+
+  /* Ambient gradient glow */
+  body::before {
+    background: radial-gradient(40% 30% at 20% 20%, rgba(255, 126, 85, 0.14), transparent 45%),
+      radial-gradient(45% 35% at 85% 25%, rgba(94, 242, 194, 0.1), transparent 50%);
+    filter: blur(40px);
+  }
+
+  /* Fine noise and faint grid to feel like a bar top */
+  body::after {
+    background-image:
+      linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px),
+      radial-gradient(circle at 20% 20%, rgba(255,255,255,0.04) 0, transparent 30%),
+      radial-gradient(circle at 80% 60%, rgba(255,255,255,0.03) 0, transparent 35%);
+    background-size: 32px 32px, 32px 32px, 600px 600px, 520px 520px;
+    opacity: 0.5;
+    mix-blend-mode: soft-light;
+  }
+
+  h1, h2, h3, h4 {
+    @apply font-semibold tracking-wide text-white/90;
+    letter-spacing: 0.01em;
+  }
+
+  *::selection {
+    background: rgba(255, 126, 85, 0.3);
+    color: #fff;
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: rgba(255, 255, 255, 0.04);
+  }
+  ::-webkit-scrollbar-thumb {
+    background: linear-gradient(180deg, var(--accent-a), var(--accent-c));
+    border-radius: 999px;
   }
 }
 
+/* ===========================
+   Utilities – Cocktail Aesthetic
+   =========================== */
 @layer utilities {
+
+  /* Frosted Cocktail Glass Effect */
   .glass {
-    @apply bg-white/10 backdrop-blur-md border border-white/20;
+    @apply bg-white/10 backdrop-blur-md border border-white/20 
+           shadow-lg shadow-black/40;
   }
-  
+
   .glass-strong {
-    @apply bg-white/20 backdrop-blur-lg border border-white/30;
+    @apply bg-white/20 backdrop-blur-xl border border-white/40 
+           shadow-xl shadow-black/50;
+  }
+
+  /* Neon Accents */
+  .neon-mint {
+    @apply text-[#4ef5c2] drop-shadow-[0_0_6px_rgba(78,245,194,0.6)];
+  }
+
+  .neon-orange {
+    @apply text-[#ff6f47] drop-shadow-[0_0_6px_rgba(255,111,71,0.6)];
+  }
+
+  .neon-gold {
+    @apply text-[#f8c56a] drop-shadow-[0_0_6px_rgba(248,197,106,0.6)];
+  }
+
+  /* Cocktail Card */
+  .cocktail-card {
+    @apply glass rounded-2xl p-5 transition-all duration-300
+           hover:bg-white/20 hover:-translate-y-1;
+  }
+
+  /* Mixology Button */
+  .mix-btn {
+    @apply px-4 py-2 rounded-full 
+           bg-gradient-to-r from-[#ff6f47] to-[#f8c56a]
+           font-semibold text-black shadow-lg shadow-black/30
+           hover:brightness-110 active:scale-95;
+  }
+
+  /* Badge / Tag */
+  .recipe-badge {
+    @apply text-xs uppercase tracking-wider font-semibold 
+           bg-white/10 border border-white/20 rounded-full 
+           px-2 py-1;
+  }
+
+  /* Gradient outline for key containers */
+  .glow-border {
+    position: relative;
+  }
+  .glow-border::before {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    padding: 1px;
+    background: linear-gradient(120deg, rgba(255,126,85,0.7), rgba(94,242,194,0.6), rgba(255,184,108,0.7));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+    opacity: 0.8;
+  }
+
+  /* Soft inner shine for cards */
+  .card-sheen {
+    background: linear-gradient(145deg, rgba(255,255,255,0.05), rgba(255,255,255,0));
+  }
+
+  /* Ambient text glow */
+  .title-glow {
+    text-shadow: 0 10px 30px rgba(255, 126, 85, 0.35);
+  }
+
+  /* Floating accent blobs for sections */
+  .accent-blob {
+    position: absolute;
+    inset: auto;
+    width: 320px;
+    height: 320px;
+    filter: blur(120px);
+    opacity: 0.35;
+    pointer-events: none;
   }
 }
-

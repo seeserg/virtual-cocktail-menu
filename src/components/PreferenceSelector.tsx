@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Sparkles, ArrowRight, Wine, Palette, Shuffle, Boxes, Droplet, Plus } from 'lucide-react'
+import { Sparkles, ArrowRight, Wine, Palette, Shuffle, Boxes, Droplet, Plus, ChevronDown, ChevronRight } from 'lucide-react'
 import { UserPreferences } from '../types'
 import { categories } from '../data/drinks'
 import { commonIngredients } from '../data/inventory'
@@ -15,6 +15,7 @@ function PreferenceSelector({ onSubmit, loading }: PreferenceSelectorProps) {
   const [preferences, setPreferences] = useState<UserPreferences>({})
   const [startChoice, setStartChoice] = useState<'spirit' | 'flavor' | 'surprise' | null>(null)
   const [customIngredient, setCustomIngredient] = useState('')
+  const [inventoryOpen, setInventoryOpen] = useState(false)
 
   // Base spirits (excluding 'All')
   const baseSpirits = categories.filter(cat => cat !== 'All')
@@ -372,112 +373,137 @@ function PreferenceSelector({ onSubmit, loading }: PreferenceSelectorProps) {
       </AnimatePresence>
 
       {/* Inventory Filter */}
-      <div className="glass mt-8 rounded-2xl p-6 border border-white/10">
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-4">
-          <div>
-            <div className="flex items-center gap-2 mb-1">
+      <div className="glass mt-8 rounded-2xl border border-white/10 overflow-hidden">
+        <button
+          onClick={() => setInventoryOpen(!inventoryOpen)}
+          className="w-full flex items-center justify-between px-6 py-4 text-left hover:bg-white/10 transition-colors"
+        >
+          <div className="flex items-center gap-3">
+            <div className="glass-strong rounded-full p-2">
               <Boxes className="w-5 h-5 text-primary-400" />
-              <h3 className="text-xl font-semibold">Inventory (optional)</h3>
             </div>
-            <p className="text-gray-400 text-sm">
-              Tell the virtual bartender what&apos;s on your shelf and we&apos;ll prioritize drinks you can make.
-            </p>
-          </div>
-          {hasInventorySelection && (
-            <span className="glass-strong text-xs px-3 py-1 rounded-full border border-primary-500/30 text-primary-200">
-              Inventory filter active
-            </span>
-          )}
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div>
-            <div className="flex items-center gap-2 mb-2">
-              <Wine className="w-4 h-4 text-primary-400" />
-              <span className="text-sm font-semibold">Spirits on hand</span>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {baseSpirits.map(spirit => {
-                const value = spirit.toLowerCase()
-                const isSelected = (preferences.availableSpirits || []).includes(value)
-                return (
-                  <motion.button
-                    key={spirit}
-                    whileHover={{ scale: 1.05 }}
-                    whileTap={{ scale: 0.95 }}
-                    onClick={() => toggleInventoryItem('spirit', spirit)}
-                    className={`
-                      glass rounded-xl px-3 py-2 text-sm transition-all border
-                      ${isSelected
-                        ? 'glass-strong border-primary-400 bg-primary-500/20'
-                        : 'border-transparent hover:bg-white/10'}
-                    `}
-                  >
-                    {spirit}
-                  </motion.button>
-                )
-              })}
-            </div>
-          </div>
-
-          <div>
-            <div className="flex items-center gap-2 mb-2">
-              <Droplet className="w-4 h-4 text-primary-400" />
-              <span className="text-sm font-semibold">Key ingredients</span>
-            </div>
-            <div className="flex items-center gap-2 mb-3">
-              <input
-                type="text"
-                value={customIngredient}
-                onChange={(e) => setCustomIngredient(e.target.value)}
-                placeholder="Add custom ingredient"
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault()
-                    handleAddCustomIngredient()
-                  }
-                }}
-                className="glass w-full rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-400/50"
-              />
-              <motion.button
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
-                onClick={handleAddCustomIngredient}
-                className="glass-strong rounded-xl px-3 py-2 text-sm border border-primary-500/40 flex items-center gap-1"
-              >
-                <Plus className="w-4 h-4" />
-                Add
-              </motion.button>
-            </div>
-            <div className="flex flex-wrap gap-2 max-h-36 overflow-y-auto pr-1">
-              {ingredientOptions.map(ingredient => {
-                const value = ingredient.toLowerCase()
-                const isSelected = (preferences.availableIngredients || []).includes(value)
-                return (
-                  <motion.button
-                    key={ingredient}
-                    whileHover={{ scale: 1.05 }}
-                    whileTap={{ scale: 0.95 }}
-                    onClick={() => toggleInventoryItem('ingredient', ingredient)}
-                    className={`
-                      glass rounded-xl px-3 py-2 text-xs transition-all border
-                      ${isSelected
-                        ? 'glass-strong border-primary-400 bg-primary-500/20'
-                        : 'border-transparent hover:bg-white/10'}
-                    `}
-                  >
-                    {ingredient}
-                  </motion.button>
-                )
-              })}
-            </div>
-            {(preferences.availableIngredients || []).length > 0 && (
-              <p className="text-xs text-gray-400 mt-2">
-                Selected: {(preferences.availableIngredients || []).map(formatLabel).join(', ')}
+            <div>
+              <h3 className="text-lg font-semibold">Inventory (optional)</h3>
+              <p className="text-gray-400 text-sm">
+                Prioritize drinks you can make with what&apos;s on your shelf.
               </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-3">
+            {hasInventorySelection && (
+              <span className="glass-strong text-xs px-3 py-1 rounded-full border border-primary-500/30 text-primary-200">
+                Filter active
+              </span>
+            )}
+            {inventoryOpen ? (
+              <ChevronDown className="w-5 h-5" />
+            ) : (
+              <ChevronRight className="w-5 h-5" />
             )}
           </div>
-        </div>
+        </button>
+
+        <AnimatePresence initial={false}>
+          {inventoryOpen && (
+            <motion.div
+              key="inventory-panel"
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: 'auto', opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={{ duration: 0.3 }}
+              className="px-6 pb-6 pt-2"
+            >
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                  <div className="flex items-center gap-2 mb-2">
+                    <Wine className="w-4 h-4 text-primary-400" />
+                    <span className="text-sm font-semibold">Spirits on hand</span>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {baseSpirits.map(spirit => {
+                      const value = spirit.toLowerCase()
+                      const isSelected = (preferences.availableSpirits || []).includes(value)
+                      return (
+                        <motion.button
+                          key={spirit}
+                          whileHover={{ scale: 1.05 }}
+                          whileTap={{ scale: 0.95 }}
+                          onClick={() => toggleInventoryItem('spirit', spirit)}
+                          className={`
+                            glass rounded-xl px-3 py-2 text-sm transition-all border
+                            ${isSelected
+                              ? 'glass-strong border-primary-400 bg-primary-500/20'
+                              : 'border-transparent hover:bg-white/10'}
+                          `}
+                        >
+                          {spirit}
+                        </motion.button>
+                      )
+                    })}
+                  </div>
+                </div>
+
+                <div>
+                  <div className="flex items-center gap-2 mb-2">
+                    <Droplet className="w-4 h-4 text-primary-400" />
+                    <span className="text-sm font-semibold">Key ingredients</span>
+                  </div>
+                  <div className="flex items-center gap-2 mb-3">
+                    <input
+                      type="text"
+                      value={customIngredient}
+                      onChange={(e) => setCustomIngredient(e.target.value)}
+                      placeholder="Add custom ingredient"
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault()
+                          handleAddCustomIngredient()
+                        }
+                      }}
+                      className="glass w-full rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-400/50"
+                    />
+                    <motion.button
+                      whileHover={{ scale: 1.05 }}
+                      whileTap={{ scale: 0.95 }}
+                      onClick={handleAddCustomIngredient}
+                      className="glass-strong rounded-xl px-3 py-2 text-sm border border-primary-500/40 flex items-center gap-1"
+                    >
+                      <Plus className="w-4 h-4" />
+                      Add
+                    </motion.button>
+                  </div>
+                  <div className="flex flex-wrap gap-2 max-h-36 overflow-y-auto pr-1">
+                    {ingredientOptions.map(ingredient => {
+                      const value = ingredient.toLowerCase()
+                      const isSelected = (preferences.availableIngredients || []).includes(value)
+                      return (
+                        <motion.button
+                          key={ingredient}
+                          whileHover={{ scale: 1.05 }}
+                          whileTap={{ scale: 0.95 }}
+                          onClick={() => toggleInventoryItem('ingredient', ingredient)}
+                          className={`
+                            glass rounded-xl px-3 py-2 text-xs transition-all border
+                            ${isSelected
+                              ? 'glass-strong border-primary-400 bg-primary-500/20'
+                              : 'border-transparent hover:bg-white/10'}
+                          `}
+                        >
+                          {ingredient}
+                        </motion.button>
+                      )
+                    })}
+                  </div>
+                  {(preferences.availableIngredients || []).length > 0 && (
+                    <p className="text-xs text-gray-400 mt-2">
+                      Selected: {(preferences.availableIngredients || []).map(formatLabel).join(', ')}
+                    </p>
+                  )}
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
 
       {/* Navigation */}

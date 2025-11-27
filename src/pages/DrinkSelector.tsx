@@ -6,7 +6,7 @@ import DrinkCard from '../components/DrinkCard'
 import DrinkDetailModal from '../components/DrinkDetailModal'
 import { Drink, UserPreferences } from '../types'
 import { getRecommendation, generateMessage } from '../services/aiService'
-import { isMakeableWithInventory } from '../services/inventoryService'
+import { getInventoryMatch, isMakeableWithInventory } from '../services/inventoryService'
 
 function DrinkSelector() {
   const [step, setStep] = useState<'preferences' | 'results'>('preferences')
@@ -15,10 +15,12 @@ function DrinkSelector() {
   const [loading, setLoading] = useState(false)
   const [selectedDrink, setSelectedDrink] = useState<Drink | null>(null)
   const [lastPreferences, setLastPreferences] = useState<UserPreferences | null>(null)
+  const [selectedDrinkIds, setSelectedDrinkIds] = useState<Set<string>>(new Set())
 
   const handleGetRecommendations = async (userPrefs: UserPreferences) => {
     setLoading(true)
     setLastPreferences(userPrefs)
+    setSelectedDrinkIds(new Set())
     
     try {
       const recommendations = await getRecommendation(userPrefs)
@@ -39,6 +41,7 @@ function DrinkSelector() {
     setRecommendedDrinks([])
     setBartenderMessage('')
     setLastPreferences(null)
+    setSelectedDrinkIds(new Set())
   }
 
   const inventoryActive = Boolean(
@@ -47,6 +50,32 @@ function DrinkSelector() {
   const makeableCount = inventoryActive
     ? recommendedDrinks.filter(drink => lastPreferences && isMakeableWithInventory(drink, lastPreferences)).length
     : 0
+
+  const toggleSelectDrink = (drink: Drink) => {
+    setSelectedDrinkIds(prev => {
+      const next = new Set(prev)
+      if (next.has(drink.id)) {
+        next.delete(drink.id)
+      } else {
+        next.add(drink.id)
+      }
+      return next
+    })
+  }
+
+  const selectedDrinks = recommendedDrinks.filter(d => selectedDrinkIds.has(d.id))
+
+  const shoppingList = (() => {
+    if (!lastPreferences || selectedDrinks.length === 0) return []
+    if (!inventoryActive) return []
+
+    const missingSet = new Set<string>()
+    selectedDrinks.forEach(drink => {
+      const { missingIngredients } = getInventoryMatch(drink, lastPreferences)
+      missingIngredients.forEach(item => missingSet.add(item))
+    })
+    return Array.from(missingSet)
+  })()
 
   return (
     <div className="min-h-screen p-4 pb-20">
@@ -117,6 +146,57 @@ function DrinkSelector() {
               {/* Results Grid with Grouping */}
               {recommendedDrinks.length > 0 && (
                 <>
+                  {/* Shopping List */}
+                  <motion.div
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    className="glass rounded-2xl p-5 mb-6"
+                  >
+                    <div className="flex flex-wrap items-center gap-3 justify-between">
+                      <div>
+                        <h3 className="text-lg font-semibold flex items-center gap-2">
+                          <CheckCircle2 className="w-5 h-5 text-primary-400" />
+                          Shopping List
+                        </h3>
+                        <p className="text-sm text-gray-400">
+                          Select drinks to see what you need beyond your inventory.
+                        </p>
+                      </div>
+                      <div className="text-sm text-gray-300">
+                        Selected {selectedDrinks.length} / {recommendedDrinks.length}
+                      </div>
+                    </div>
+                    <div className="mt-3">
+                      {!inventoryActive && selectedDrinks.length > 0 && (
+                        <p className="text-sm text-yellow-200">
+                          Add inventory in preferences to generate a shopping list.
+                        </p>
+                      )}
+                      {selectedDrinks.length === 0 && (
+                        <p className="text-sm text-gray-400">
+                          Tap &ldquo;Select&rdquo; on any drink card to build a shopping list.
+                        </p>
+                      )}
+                      {inventoryActive && selectedDrinks.length > 0 && shoppingList.length === 0 && (
+                        <p className="text-sm text-green-300">
+                          You can make all selected drinks with what you have!
+                        </p>
+                      )}
+                      {inventoryActive && shoppingList.length > 0 && (
+                        <div className="flex flex-wrap gap-2 mt-2">
+                          {shoppingList.map(item => (
+                            <span
+                              key={item}
+                              className="glass rounded-full px-3 py-1 text-sm border border-primary-500/30"
+                            >
+                              {item}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </motion.div>
+
                   {/* Perfect Matches Section - First 6 drinks (perfect matches) */}
                   {recommendedDrinks.length > 6 && (
                     <div className="mb-8">
@@ -135,7 +215,13 @@ function DrinkSelector() {
                             animate={{ opacity: 1, y: 0 }}
                             transition={{ delay: index * 0.1 }}
                           >
-                            <DrinkCard drink={drink} onClick={() => setSelectedDrink(drink)} />
+                            <DrinkCard
+                              drink={drink}
+                              onClick={() => setSelectedDrink(drink)}
+                              selectable
+                              selected={selectedDrinkIds.has(drink.id)}
+                              onSelectToggle={() => toggleSelectDrink(drink)}
+                            />
                           </motion.div>
                         ))}
                       </div>
@@ -160,7 +246,13 @@ function DrinkSelector() {
                             animate={{ opacity: 1, y: 0 }}
                             transition={{ delay: index * 0.1 }}
                           >
-                            <DrinkCard drink={drink} onClick={() => setSelectedDrink(drink)} />
+                            <DrinkCard
+                              drink={drink}
+                              onClick={() => setSelectedDrink(drink)}
+                              selectable
+                              selected={selectedDrinkIds.has(drink.id)}
+                              onSelectToggle={() => toggleSelectDrink(drink)}
+                            />
                           </motion.div>
                         ))}
                       </div>
@@ -177,7 +269,13 @@ function DrinkSelector() {
                           animate={{ opacity: 1, y: 0 }}
                           transition={{ delay: index * 0.1 }}
                         >
-                          <DrinkCard drink={drink} onClick={() => setSelectedDrink(drink)} />
+                          <DrinkCard
+                            drink={drink}
+                            onClick={() => setSelectedDrink(drink)}
+                            selectable
+                            selected={selectedDrinkIds.has(drink.id)}
+                            onSelectToggle={() => toggleSelectDrink(drink)}
+                          />
                         </motion.div>
                       ))}
                     </div>

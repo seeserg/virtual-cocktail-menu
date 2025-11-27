@@ -6,9 +6,12 @@ import { Drink } from '../types'
 interface DrinkCardProps {
   drink: Drink
   onClick?: () => void
+  selectable?: boolean
+  selected?: boolean
+  onSelectToggle?: () => void
 }
 
-function DrinkCard({ drink, onClick }: DrinkCardProps) {
+function DrinkCard({ drink, onClick, selectable, selected, onSelectToggle }: DrinkCardProps) {
   const [imageError, setImageError] = useState(false)
   const strengthColors = {
     low: 'bg-green-500/20 text-green-400 border-green-500/30',
@@ -25,8 +28,22 @@ function DrinkCard({ drink, onClick }: DrinkCardProps) {
     <motion.div
       whileHover={{ y: -8, scale: 1.02 }}
       onClick={onClick}
-      className="glass rounded-2xl p-6 h-full flex flex-col cursor-pointer hover:glass-strong transition-all"
+      className="glass rounded-2xl p-6 h-full flex flex-col cursor-pointer hover:glass-strong transition-all relative"
     >
+      {selectable && (
+        <button
+          onClick={(e) => {
+            e.stopPropagation()
+            onSelectToggle?.()
+          }}
+          className={`
+            absolute top-3 right-3 rounded-full border px-3 py-1 text-xs font-semibold
+            ${selected ? 'glass-strong border-primary-400 bg-primary-500/30' : 'glass border-white/20 hover:border-primary-400'}
+          `}
+        >
+          {selected ? 'Selected' : 'Select'}
+        </button>
+      )}
       {/* Drink Image/Emoji */}
       <div className="mb-4 text-center flex items-center justify-center min-h-[96px]">
         {drink.image && drink.image.startsWith('/') && !imageError ? (
@@ -108,4 +125,3 @@ function DrinkCard({ drink, onClick }: DrinkCardProps) {
 }
 
 export default DrinkCard
-
